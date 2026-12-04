@@ -9,10 +9,10 @@
  * For inquiries contact  george.drettakis@inria.fr
  */
 
+#include "hip/hip_runtime.h"
 #include "forward.h"
 #include "auxiliary.h"
-#include <cooperative_groups.h>
-#include <cooperative_groups/reduce.h>
+#include <hip/hip_cooperative_groups.h>
 namespace cg = cooperative_groups;
 
 // Forward method for converting the input spherical harmonics
@@ -395,32 +395,32 @@ renderCUDA(
 }
 
 void FORWARD::render(
-	const dim3 grid, dim3 block,
-	const uint2* ranges,
-	const uint32_t* point_list,
-	int W, int H,
-	const float2* subpixel_offset,
-	const float2* means2D,
-	const float* colors,
-	const float4* conic_opacity,
-	float* final_T,
-	uint32_t* n_contrib,
-	const float* bg_color,
-	float* out_color)
-{
-	renderCUDA<NUM_CHANNELS> << <grid, block >> > (
-		ranges,
-		point_list,
-		W, H,
-		subpixel_offset,
-		means2D,
-		colors,
-		conic_opacity,
-		final_T,
-		n_contrib,
-		bg_color,
-		out_color);
-}
+		const dim3 grid, dim3 block,
+		const uint2* ranges,
+		const uint32_t* point_list,
+		int W, int H,
+		const float2* subpixel_offset,
+		const float2* points_xy_image,
+		const float* features,
+		const float4* conic_opacity,
+		float* accum_alpha,
+		uint32_t* n_contrib,
+		const float* bg_color,
+		float* out_color)
+	{
+		renderCUDA<NUM_CHANNELS> <<<grid, block >>> (
+			ranges,
+			point_list,
+			W, H,
+			subpixel_offset,
+			points_xy_image,
+			features,
+			conic_opacity,
+			accum_alpha,
+			n_contrib,
+			bg_color,
+			out_color);
+	}
 
 void FORWARD::preprocess(int P, int D, int M,
 	const float* means3D,
@@ -449,7 +449,7 @@ void FORWARD::preprocess(int P, int D, int M,
 	uint32_t* tiles_touched,
 	bool prefiltered)
 {
-	preprocessCUDA<NUM_CHANNELS> << <(P + 255) / 256, 256 >> > (
+	preprocessCUDA<NUM_CHANNELS> <<<(P + 255) / 256, 256 >>> (
 		P, D, M,
 		means3D,
 		scales,
